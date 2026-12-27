@@ -1,77 +1,42 @@
-# N-gram Conditional Entropy
+# Conditional Entropy of English
 
-## Overview
+How predictable is the next letter in English if you already know the last *n* letters? This project measures it from a collection of text files, using only the Python standard library.
 
-This repository contains a set of Python scripts for analyzing the statistical structure of written English using n-gram models. The project focuses on computing conditional entropy for increasing context lengths.
+The result is the conditional entropy in bits per letter. Lower means more predictable.
 
-To handle large context sizes efficiently, the implementation uses streaming, batching, and disk storage to avoid exceeding memory limits. The resulting conditional probabilities can also be used to generate text samples that mimic the english language (Kind of like a mini-LLM).
+## Run it
 
+Put your `.txt` files in a folder called `data`, then:
 
+```bash
+python build_corpus.py
+python ngram_entropy.py
+python sample_from_ngram_probs.py
+```
 
-## Programming Language(s)
+| Script | What it does | Output |
+|---|---|---|
+| `build_corpus.py` | Joins the text files and keeps only the letters a-z | `corpus.txt` |
+| `ngram_entropy.py` | Computes the conditional entropy for n = 1 to 20 | `entropy_results.txt` |
+| `sample_from_ngram_probs.py` | Computes how likely each letter is after a given context (one letter by default, set by `N`) | `ngram_1_conditional_probabilities.csv` |
 
-- **Python 3**
-- Standard library modules (`collections`, `math`, `pickle`, `gc`, `os`, `csv`, etc.)
+## How it works
 
+For each *n*, the script counts every *n*-letter context and the letter that follows it, then computes
 
-## Project Structure
+H = −Σ p(context, letter) · log₂ p(letter | context)
 
-- `build_corpus.py`  
-  Gathers and cleans raw `.txt` files into a single character corpus.
+with a small correction for the length of the corpus.
 
-- `ngram_entropy.py`  
-  Computes conditional entropy for n-grams using a memory efficient batching approach.
+Counting is done in batches of up to 1,000,000 distinct contexts, which are saved to disk and merged afterwards.
 
-- `sample_from_ngram_probs.py`  
-  Samples text from previously computed conditional probability tables.
+## What I found
 
+- Entropy falls as the context gets longer, because more context makes the next letter easier to predict.
+- For large *n* it falls towards 0. That comes from the limited corpus, not from English: most long contexts appear only once, so the next letter looks certain.
 
+## Limits and next steps
 
-## Purpose of the Code
-
-The main goals of this project are to:
-
-- Quantify how predictable English text becomes as the length of known prior context increases.
-- Compute conditional entropy for n-grams up to large values of *n*.
-- Solving memory constraints when working with exponentially growing data.
-- Generate new text sequences that statistically resemble the training corpus.
-
-
-
-## Scale of the Project
-
-- **Number of scripts:** 3
-- **Functions:** ~15
-- **Lines of code:** ~400
-
-
-
-## Use of Object-Oriented Concepts
-
-This project is primarily procedural rather than object-oriented, as the focus is on numerical analysis. Although, Encapsulation is used through functions and modular scripts.
-
-
-
-## Use of Data Structures
-
-- Dictionaries
-- Tuples
-- Lists
-- Strings and byte arrays 
-- Pickle files
-
-
-## Interesting Algorithms and Design Choices
-
-### Conditional Entropy Computation
-- Computes conditional entropy using frequencies derived from the corpus.
-
-### Streaming and Batching
-- Each batch is saved to disk when a memory threshold is reached.
-
-
-## My findings through this investigation
-
-- Conditional entropy **decreases as context length increases**, reflecting increased predictability in English.
-- Entropy eventually plateaus, indicating inherent randomness.
-- However, due to the limited corpus size increasing N will eventually cause the entropy to reach 0
+- The merged counts are still held in memory, so large values of *n* on a large corpus need a lot of RAM. Merging sorted batches from disk would fix this.
+- Spaces and punctuation are removed, so the results describe letters only.
+- The next step is to generate text by sampling from the probability tables.
